@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'menu.dart';
 
+const shade = [Shadow(color: Colors.black, blurRadius: 8)];
 const green = Color(0xFF8BBF00), blue = Color(0xFF0A3FD1);
 const red = Color(0xFFF2460D), brown = Color(0xFF9A5B45);
 
@@ -25,6 +26,7 @@ class _ShellState extends State<Shell> {
         body: tab == 0 ? const Home() : Center(child: Text(names[tab])),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
+          height: 66,
           indicatorColor: green,
           backgroundColor: const Color(0xFF0B0E14),
           onDestinationSelected: (i) => setState(() => tab = i),
@@ -46,10 +48,12 @@ class Home extends StatelessWidget {
 
   Widget stat(IconData i, Color c, String t) => Expanded(
         child: Container(
-          height: 120,
+          height: 108,
           margin: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: const Color(0xFF0B1B4D),
+            color: c == green
+                ? const Color(0xFF0D100C)
+                : const Color(0xFF0B1B4D),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: green),
           ),
@@ -77,7 +81,15 @@ class Home extends StatelessWidget {
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 10),
               leading: Icon(i, color: col, size: 32),
-              title: Text(t, style: const TextStyle(fontSize: 13)),
+              horizontalTitleGap: 8,
+              title: Text(t.replaceFirst(' ', '\n'),
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.bold)),
+              trailing: CircleAvatar(
+                  radius: 10,
+                  backgroundColor: col,
+                  child: const Icon(Icons.chevron_right,
+                      size: 16, color: Colors.white)),
               onTap: () => soon(c),
             ),
           ),
@@ -89,9 +101,10 @@ class Home extends StatelessWidget {
         padding: EdgeInsets.zero,
         children: [
           SizedBox(
-            height: 440,
+            height: 410,
             child: Stack(fit: StackFit.expand, children: [
-              img('hero', fit: BoxFit.cover),
+              Image.asset('assets/hero.png',
+                  fit: BoxFit.cover, alignment: Alignment.topCenter),
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -117,11 +130,25 @@ class Home extends StatelessWidget {
                               icon: const Icon(Icons.menu),
                               onPressed: () => Scaffold.of(context).openDrawer()),
                         ]),
-                        const SizedBox(height: 40),
-                        img('calligraphy', w: 180),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 78),
+                          child: Text('Ku dhowow barashada Qur’an',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontStyle: FontStyle.italic,
+                                  shadows: shade)),
+                        ),
+                        const SizedBox(height: 32),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 24),
+                          child: img('calligraphy', w: 125),
+                        ),
+                        const SizedBox(height: 8),
                         const Text('Qur’aan akhri,\nNoloshaada iftiimi',
                             style: TextStyle(
-                                fontSize: 17, fontStyle: FontStyle.italic)),
+                                fontSize: 16,
+                                fontStyle: FontStyle.italic,
+                                shadows: shade)),
                       ]),
                 ),
               ),
@@ -137,11 +164,18 @@ class Home extends StatelessWidget {
               ]),
               const Padding(
                 padding: EdgeInsets.all(8),
-                child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Ficillada Degdega ah',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.bold))),
+                child: Row(children: [
+                  SizedBox(
+                      width: 5,
+                      height: 22,
+                      child: ColoredBox(color: green)),
+                  SizedBox(width: 10),
+                  Text('Ficillada Degdega ah',
+                      style: TextStyle(
+                          fontSize: 17, fontWeight: FontWeight.bold)),
+                  SizedBox(width: 12),
+                  Expanded(child: Divider()),
+                ]),
               ),
               Wrap(children: [
                 action(context, Icons.mosque, green, 'Samee Qol'),
