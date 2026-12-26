@@ -7,6 +7,7 @@ import 'package:record/record.dart';
 final recorder = AudioRecorder();
 final player = AudioPlayer();
 String? recordingId;
+final clock = Stopwatch(); // ilbiriqsiyada duubka hadda
 
 Future<Directory> audioDir() async {
   final d = await getApplicationDocumentsDirectory();
@@ -24,6 +25,7 @@ Future<List<File>> parts(String id) async => (await audioDir())
 Future<bool> record(String id) async {
   if (recordingId == id) {
     await recorder.resume();
+    clock.start();
     return true;
   }
   if (recordingId != null) await stopRecording();
@@ -32,15 +34,21 @@ Future<bool> record(String id) async {
   await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc),
       path: '${d.path}/${id}_${DateTime.now().millisecondsSinceEpoch}.m4a');
   recordingId = id;
+  clock
+    ..reset()
+    ..start();
   return true;
 }
 
 Future<void> pauseRecording(String id) async {
-  if (recordingId == id) await recorder.pause();
+  if (recordingId != id) return;
+  await recorder.pause();
+  clock.stop();
 }
 
 Future<void> stopRecording([String? id]) async {
   if (id != null && recordingId != id) return;
   await recorder.stop();
+  clock.stop();
   recordingId = null;
 }

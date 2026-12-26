@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'audio.dart';
+import 'cache.dart';
 import 'home.dart';
 import 'rooms.dart';
 
@@ -94,6 +95,7 @@ class _SessionPageState extends State<SessionPage> {
   String get status => x['status'];
   List<Row_> members = [], cats = [];
   Map<String, int> counts = {}; // "xubin|category" -> tirada
+  Map<String, List<Row_>> marks = {}; // qaladaadka cod leh
   bool busy = true;
   List<File> audio = [];
   late final Timer tick;
@@ -139,22 +141,67 @@ class _SessionPageState extends State<SessionPage> {
 
   Future<void> load() async {
     audio = await parts(id);
-    members = await db
+    final m = await readCache('m_$id'),
+        c = await readCache('c_$id'),
+        e = await readCache('e_$id');
+    if (mounted && m != null && c != null && e != null) {
+      setState(() => apply(m, c, e));
+    }
+    x.addAll(await db.from('sessions').select().eq('id', id).single());
+    final fm = await db
         .from('session_members')
         .select()
         .eq('session_id', id)
         .order('sort', ascending: true);
-    cats = await db.from('session_categories').select().eq('session_id', id);
-    final events = await db
+    final fc =
+        await db.from('session_categories').select().eq('session_id', id);
+    final fe = await db
         .from('score_events')
-        .select('session_member_id, category_id, delta')
-        .eq('session_id', id);
+        .select(
+            'session_member_id, category_id, delta, audio_offset_s, created_at')
+        .eq('session_id', id)
+        .order('created_at', ascending: true);
+    apply(fm, fc, fe);
+    await writeCache('m_$id', fm);
+    await writeCache('c_$id', fc);
+    await writeCache('e_$id', fe);
+  }
+
+  void apply(List<Row_> m, List<Row_> c, List<Row_> events) {
+    members = m;
+    cats = c;
     counts = {};
+    marks = {};
     for (final e in events) {
       final k = '${e['session_member_id']}|${e['category_id']}';
-      counts[k] = (counts[k] ?? 0) + (e['delta'] as int);
+      final delta = e['delta'] as int;
+      counts[k] = (counts[k] ?? 0) + delta;
+      final list = marks.putIfAbsent(k, () => []);
+      if (delta > 0 && e['audio_offset_s'] != null) {
+        list.add(e);
+      } else if (delta < 0 && list.isNotEmpty) {
+        list.removeLast();
+      }
     }
   }
+
+  /// Duubka la bilaabay ka hor qaladka ugu dambeeya.
+  File? partFor(Row_ e) {
+    File? found;
+    for (final f in audio) {
+      final start = int.parse(f.path.split('_').last.split('.').first);
+      if (start <= (e['created_at'] as int)) found = f;
+    }
+    return found;
+  }
+
+  Future<void> replay(Row_ e) => mic(() async {
+        final f = partFor(e);
+        if (f == null) return;
+        final at = max(0, (e['audio_offset_s'] as num).floor() - 5);
+        await player.play(DeviceFileSource(f.path),
+            position: Duration(seconds: at));
+      });
 
   double result(Row_ m) {
     var r = 100.0;
@@ -259,14 +306,21 @@ class _SessionPageState extends State<SessionPage> {
   Future<void> change(Row_ m, Row_ c, int delta) async {
     final k = '${m['id']}|${c['category_id']}';
     if ((counts[k] ?? 0) + delta < 0) return;
-    await db.from('score_events').insert({
+    final at = delta > 0 && recordingId == id && status == 'running'
+        ? clock.elapsedMilliseconds / 1000
+        : null;
+    final event = {
       'id': uuid(),
       'session_id': id,
       'session_member_id': m['id'],
       'category_id': c['category_id'],
       'delta': delta,
       'created_at': now(),
-    });
+      'audio_offset_s': at,
+    };
+    await db.from('score_events').insert(event);
+    if (at != null) marks.putIfAbsent(k, () => []).add(event);
+    if (delta < 0 && (marks[k]?.isNotEmpty ?? false)) marks[k]!.removeLast();
     counts[k] = (counts[k] ?? 0) + delta;
   }
 
@@ -388,6 +442,21 @@ class _SessionPageState extends State<SessionPage> {
                             ),
                           ),
                       ]),
+                      if (!live)
+                        Wrap(spacing: 8, children: [
+                          for (final c in cats)
+                            for (final e in marks[
+                                    '${m['id']}|${c['category_id']}'] ??
+                                <Row_>[])
+                              if (partFor(e) != null)
+                                ActionChip(
+                                  avatar: const Icon(Icons.play_circle,
+                                      color: green),
+                                  label: Text(
+                                      '${c['name']} ${(e['audio_offset_s'] as num) ~/ 60}:${two((e['audio_offset_s'] as num).floor() % 60)}'),
+                                  onPressed: () => replay(e),
+                                ),
+                        ]),
                     ]),
               ),
           ]),

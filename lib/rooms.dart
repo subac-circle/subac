@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'cache.dart';
 import 'home.dart';
 import 'more.dart';
 import 'session.dart';
@@ -99,7 +100,7 @@ class ListPage extends StatefulWidget {
 }
 
 class _ListPageState extends State<ListPage> {
-  late Future<List<Map<String, dynamic>>> rows = load();
+  late Stream<List<Map<String, dynamic>>> rows = load(cached: true);
   bool get isRooms => widget.room == null;
   String get table => isRooms ? 'rooms' : 'sessions';
   final selected = <String>{};
@@ -250,7 +251,20 @@ class _ListPageState extends State<ListPage> {
     );
   }
 
-  Future<List<Map<String, dynamic>>> load() async {
+  Stream<List<Map<String, dynamic>>> load({bool cached = false}) async* {
+    final key = isRooms ? 'rooms' : 'sessions_${widget.room!['id']}';
+    final old = cached ? await readCache(key) : null;
+    if (old != null) yield old;
+    try {
+      final fresh = await fetch();
+      await writeCache(key, fresh);
+      yield fresh;
+    } catch (_) {
+      if (old == null) rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetch() async {
     var q = db
         .from(isRooms ? 'rooms' : 'sessions')
         .select(isRooms ? '*, sessions(id, deleted_at)' : '*');
@@ -349,8 +363,8 @@ class _ListPageState extends State<ListPage> {
           icon: const Icon(Icons.add),
           label: Text(isRooms ? 'Samee Qol' : 'Samee Fadhi'),
         ),
-        body: FutureBuilder(
-          future: rows,
+        body: StreamBuilder(
+          stream: rows,
           builder: (context, s) {
             if (s.hasError) {
               return const Center(
