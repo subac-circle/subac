@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'home.dart';
+import 'session.dart';
 
 SupabaseClient get db => Supabase.instance.client;
 
@@ -167,6 +168,14 @@ class _ListPageState extends State<ListPage> {
         appBar: AppBar(
           title: Text(isRooms ? 'Qolalka' : widget.room!['name']),
           actions: [
+            if (!isRooms)
+              IconButton(
+                  tooltip: 'Xubnaha',
+                  icon: const Icon(Icons.group_add),
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => MembersPage(room: widget.room!)))),
             if (isRooms)
               IconButton(
                   tooltip: 'Ka bax',
@@ -183,12 +192,27 @@ class _ListPageState extends State<ListPage> {
         body: FutureBuilder(
           future: rows,
           builder: (context, s) {
-            if (s.hasError) return Center(child: Text('${s.error}'));
+            if (s.hasError) {
+              return const Center(
+                  child: Text('Xogta lama soo qaadi karo. Mar kale isku day.'));
+            }
             if (!s.hasData) {
               return const Center(child: CircularProgressIndicator());
             }
             if (s.data!.isEmpty) {
-              return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [img('logo', h: 170), Text(isRooms ? 'Weli qol ma jiro' : 'Weli fadhi ma jiro', style: const TextStyle(fontSize: 20))]));
+              return Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  img(isRooms ? 'logo' : 'lantern', h: 170),
+                  const SizedBox(height: 16),
+                  Text(isRooms ? 'Weli qol ma jiro' : 'Weli fadhi ma jiro',
+                      style: const TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text(isRooms
+                      ? 'Taabo "Samee Qol" si aad u bilowdo'
+                      : 'Taabo "Samee Fadhi" si aad u bilowdo'),
+                ]),
+              );
             }
             return ListView(children: [
               for (final x in s.data!)
@@ -201,7 +225,10 @@ class _ListPageState extends State<ListPage> {
                   onTap: isRooms
                       ? () => Navigator.push(context,
                           MaterialPageRoute(builder: (_) => ListPage(room: x)))
-                      : null,
+                      : () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => SessionPage(session: x))),
                 ),
             ]);
           },

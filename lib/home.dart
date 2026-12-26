@@ -52,6 +52,23 @@ class Home extends StatelessWidget {
   const Home({super.key, required this.openRooms});
   final VoidCallback openRooms;
 
+  Future<int> count(String t) async {
+    try {
+      if (db.auth.currentUser == null) return 0;
+      final rooms = t.startsWith('Wadarta');
+      var q = db
+          .from(rooms ? 'rooms' : 'sessions')
+          .select('id')
+          .isFilter('deleted_at', null);
+      if (!rooms) {
+        q = q.eq('status', t.contains('Firfircoon') ? 'running' : 'completed');
+      }
+      return (await q).length;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   Widget stat(IconData i, Color c, String t) => Expanded(
         child: Container(
           height: 108,
@@ -65,8 +82,11 @@ class Home extends StatelessWidget {
           ),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             CircleAvatar(backgroundColor: c, child: Icon(i, color: Colors.white)),
-            const Text('0',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            FutureBuilder<int>(
+                future: count(t),
+                builder: (_, s) => Text('${s.data ?? 0}',
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.bold))),
             Text(t,
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 11)),
