@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'audio.dart';
 import 'home.dart';
 import 'rooms.dart';
 
@@ -92,6 +95,7 @@ class _SessionPageState extends State<SessionPage> {
   List<Row_> members = [], cats = [];
   Map<String, int> counts = {}; // "xubin|category" -> tirada
   bool busy = true;
+  List<File> audio = [];
   late final Timer tick;
 
   @override
@@ -119,7 +123,22 @@ class _SessionPageState extends State<SessionPage> {
     if (mounted) setState(() => busy = false);
   }
 
+  Future<void> mic(Future<void> Function() job) async {
+    try {
+      await job();
+    } catch (_) {
+      if (mounted) say(context, 'Codka lama duubi karo');
+    }
+  }
+
+  Future<void> beginAudio() => mic(() async {
+        if (!await record(id) && mounted) {
+          say(context, 'Oggolow makarafoonka si codka loo duubo');
+        }
+      });
+
   Future<void> load() async {
+    audio = await parts(id);
     members = await db
         .from('session_members')
         .select()
@@ -195,26 +214,37 @@ class _SessionPageState extends State<SessionPage> {
     if (missing.isNotEmpty) await db.from('session_members').insert(missing);
     final t = now();
     await save({'status': 'running', 'start_time': t, 'running_since': t});
+    await beginAudio();
     await load();
   }
 
-  Future<void> pause() => save({
+  Future<void> pause() async {
+    await mic(() => pauseRecording(id));
+    await save({
         'status': 'paused',
         'elapsed_seconds': seconds(),
         'running_since': null,
         'paused_at': now(),
       });
+  }
 
-  Future<void> resume() =>
-      save({'status': 'running', 'running_since': now(), 'paused_at': null});
+  Future<void> resume() async {
+    await save(
+        {'status': 'running', 'running_since': now(), 'paused_at': null});
+    await beginAudio();
+  }
 
-  Future<void> stop() => save({
+  Future<void> stop() async {
+    await mic(() => stopRecording(id));
+    audio = await parts(id);
+    await save({
         'status': 'completed',
         'elapsed_seconds': seconds(),
         'running_since': null,
         'paused_at': null,
         'end_time': now(),
       });
+  }
 
   Future<void> change(Row_ m, Row_ c, int delta) async {
     final k = '${m['id']}|${c['category_id']}';
@@ -255,6 +285,20 @@ class _SessionPageState extends State<SessionPage> {
             if (status == 'running') button('Haki', brown, pause),
             if (status == 'paused') button('Sii wad', green, resume),
             if (live) button('Dhammee', red, stop),
+          ]),
+        if (recordingId == id && status == 'running')
+          const Text('● Codka waa la duubayaa', style: TextStyle(color: red)),
+        if (!live)
+          Wrap(spacing: 8, children: [
+            for (final (i, f) in audio.indexed)
+              OutlinedButton.icon(
+                  icon: const Icon(Icons.play_arrow),
+                  label: Text('Cod ${i + 1}'),
+                  onPressed: () =>
+                      mic(() => player.play(DeviceFileSource(f.path)))),
+            if (audio.isNotEmpty)
+              IconButton(
+                  icon: const Icon(Icons.stop), onPressed: () => player.stop()),
           ]),
         if (live)
           const Text('Taabo: +1  •  Si dheer u hay: -1',

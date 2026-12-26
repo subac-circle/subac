@@ -103,7 +103,9 @@ class _ListPageState extends State<ListPage> {
   bool get isRooms => widget.room == null;
 
   Future<List<Map<String, dynamic>>> load() async {
-    var q = db.from(isRooms ? 'rooms' : 'sessions').select();
+    var q = db
+        .from(isRooms ? 'rooms' : 'sessions')
+        .select(isRooms ? '*, sessions(id, deleted_at)' : '*');
     if (!isRooms) q = q.eq('room_id', widget.room!['id']);
     return q.isFilter('deleted_at', null).order('created_at');
   }
@@ -223,23 +225,57 @@ class _ListPageState extends State<ListPage> {
                 ]),
               );
             }
-            return ListView(children: [
-              for (final x in s.data!)
-                ListTile(
-                  leading: Icon(isRooms ? Icons.mosque : Icons.menu_book,
-                      color: green),
-                  title: Text(x['name']),
-                  subtitle:
-                      isRooms ? null : Text(types[x['type']] ?? x['type']),
-                  onTap: isRooms
-                      ? () => Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => ListPage(room: x)))
-                      : () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => SessionPage(session: x))),
-                ),
-            ]);
+            Future<void> open(Map<String, dynamic> x) async {
+              await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => isRooms
+                          ? ListPage(room: x)
+                          : SessionPage(session: x)));
+              if (mounted) {
+                setState(() {
+                  rows = load();
+                });
+              }
+            }
+
+            return ListView(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 90),
+                children: [
+                  for (final x in s.data!)
+                    Card(
+                      color: const Color(0xFF0A0E14),
+                      shape: RoundedRectangleBorder(
+                          side: const BorderSide(color: green),
+                          borderRadius: BorderRadius.circular(16)),
+                      child: ListTile(
+                        leading: Icon(isRooms ? Icons.mosque : Icons.menu_book,
+                            color: green, size: 30),
+                        title: Text(x['name']),
+                        subtitle: isRooms
+                            ? null
+                            : Text(types[x['type']] ?? x['type']),
+                        trailing: Container(
+                          padding: const EdgeInsets.fromLTRB(14, 3, 6, 3),
+                          decoration: BoxDecoration(
+                              border: Border.all(color: green, width: 2),
+                              borderRadius: BorderRadius.circular(20)),
+                          child:
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (isRooms)
+                              Text(
+                                  '${(x['sessions'] as List).where((e) => e['deleted_at'] == null).length}',
+                                  style: const TextStyle(
+                                      color: green,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold)),
+                            const Icon(Icons.chevron_right),
+                          ]),
+                        ),
+                        onTap: () => open(x),
+                      ),
+                    ),
+                ]);
           },
         ),
       );
