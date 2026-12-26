@@ -188,7 +188,7 @@ class _ListPageState extends State<ListPage> {
               return const Center(child: CircularProgressIndicator());
             }
             if (s.data!.isEmpty) {
-              return const Center(child: Text('Weli waxba ma jiraan'));
+              return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [img('logo', h: 170), Text(isRooms ? 'Weli qol ma jiro' : 'Weli fadhi ma jiro', style: const TextStyle(fontSize: 20))]));
             }
             return ListView(children: [
               for (final x in s.data!)
