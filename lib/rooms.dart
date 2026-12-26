@@ -101,6 +101,154 @@ class ListPage extends StatefulWidget {
 class _ListPageState extends State<ListPage> {
   late Future<List<Map<String, dynamic>>> rows = load();
   bool get isRooms => widget.room == null;
+  String get table => isRooms ? 'rooms' : 'sessions';
+  final selected = <String>{};
+  List<Map<String, dynamic>> current = [];
+
+  void reload() => setState(() {
+        selected.clear();
+        rows = load();
+      });
+
+  Future<void> act(Future<void> Function() job) async {
+    try {
+      await job();
+    } catch (e) {
+      if (mounted) say(context, 'Lama fulin, mar kale isku day');
+    }
+    if (mounted) reload();
+  }
+
+  void toggle(String id) => setState(() {
+        if (!selected.remove(id)) selected.add(id);
+      });
+
+  List<Map<String, dynamic>> get picked =>
+      current.where((x) => selected.contains(x['id'])).toList();
+
+  Future<void> delete() async {
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+              title: Text('Ma tirtirtaa ${selected.length}?'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(c),
+                    child: const Text('Maya')),
+                FilledButton(
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('Tirtir')),
+              ],
+            ));
+    if (ok != true) return;
+    final t = now();
+    await act(() => db
+        .from(table)
+        .update({'deleted_at': t, 'updated_at': t}).inFilter(
+            'id', selected.toList()));
+  }
+
+  Future<void> rename() async {
+    final x = picked.first;
+    final name = TextEditingController(text: x['name']);
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+              title: const Text('Beddel magaca'),
+              content: TextField(controller: name, autofocus: true),
+              actions: [
+                FilledButton(
+                    onPressed: () => Navigator.pop(c, true),
+                    child: const Text('Keydi')),
+              ],
+            ));
+    if (ok != true || name.text.trim().isEmpty) return;
+    await act(() => db
+        .from(table)
+        .update({'name': name.text.trim(), 'updated_at': now()}).eq(
+            'id', x['id']));
+  }
+
+  Future<void> send(bool copy) async {
+    final chosen = picked;
+    final rooms = await db
+        .from('rooms')
+        .select()
+        .isFilter('deleted_at', null)
+        .neq('id', widget.room!['id']);
+    if (!mounted) return;
+    if (rooms.isEmpty) {
+      say(context, 'Qol kale ma jiro');
+      return;
+    }
+    final to = await showDialog<String>(
+        context: context,
+        builder: (c) => SimpleDialog(
+              title: Text(copy ? 'Ku koobiyee qolka' : 'U wareeji qolka'),
+              children: [
+                for (final r in rooms)
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(c, r['id'] as String),
+                      child: Text(r['name'])),
+              ],
+            ));
+    if (to == null) return;
+    final t = now();
+    await act(() async {
+      if (copy) {
+        await db.from('sessions').insert([
+          for (final x in chosen)
+            {
+              'id': uuid(),
+              'room_id': to,
+              'name': x['name'],
+              'type': x['type'],
+              'created_at': t,
+              'updated_at': t,
+            }
+        ]);
+      } else {
+        await db.from('sessions').update(
+            {'room_id': to, 'updated_at': t}).inFilter('id', [
+          for (final x in chosen) x['id']
+        ]);
+      }
+    });
+  }
+
+  Widget tool(IconData i, String tip, VoidCallback? f) =>
+      IconButton(icon: Icon(i), tooltip: tip, onPressed: f);
+
+  AppBar selectionBar() {
+    final one = selected.length == 1;
+    return AppBar(
+      leading: tool(Icons.close, 'Xir', () => setState(selected.clear)),
+      title: Text('${selected.length}'),
+      actions: [
+        tool(
+            Icons.select_all,
+            'Dhammaan dooro',
+            () => setState(() =>
+                selected.addAll(current.map((x) => x['id'] as String)))),
+        tool(Icons.delete, 'Tirtir', delete),
+        if (isRooms) ...[
+          tool(Icons.edit, 'Beddel magaca', one ? rename : null),
+          tool(
+              Icons.person_add,
+              'Ku dar xubin',
+              one
+                  ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => MembersPage(room: picked.first)))
+                  : null),
+        ] else ...[
+          tool(Icons.drive_file_move, 'Wareeji', () => send(false)),
+          tool(Icons.copy, 'Koobiyee', () => send(true)),
+        ],
+      ],
+    );
+  }
 
   Future<List<Map<String, dynamic>>> load() async {
     var q = db
@@ -168,9 +316,18 @@ class _ListPageState extends State<ListPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
+        appBar: selected.isNotEmpty ? selectionBar() : AppBar(
           title: Text(isRooms ? 'Qolalka' : widget.room!['name']),
           actions: [
+            if (!isRooms)
+              IconButton(
+                  tooltip: 'Categories',
+                  icon: const Icon(Icons.category),
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              CategoriesPage(room: widget.room!)))),
             if (!isRooms)
               IconButton(
                   tooltip: 'Xubnaha',
@@ -179,14 +336,6 @@ class _ListPageState extends State<ListPage> {
                       context,
                       MaterialPageRoute(
                           builder: (_) => MembersPage(room: widget.room!)))),
-            if (isRooms)
-              IconButton(
-                  tooltip: 'Categories',
-                  icon: const Icon(Icons.category),
-                  onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const CategoriesPage()))),
             if (isRooms)
               IconButton(
                   tooltip: 'Ka bax',
@@ -239,6 +388,7 @@ class _ListPageState extends State<ListPage> {
               }
             }
 
+            current = s.data!;
             return ListView(
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 90),
                 children: [
@@ -255,7 +405,12 @@ class _ListPageState extends State<ListPage> {
                         subtitle: isRooms
                             ? null
                             : Text(types[x['type']] ?? x['type']),
-                        trailing: Container(
+                        trailing: selected.isNotEmpty
+                            ? Checkbox(
+                                value: selected.contains(x['id']),
+                                activeColor: green,
+                                onChanged: (_) => toggle(x['id']))
+                            : Container(
                           padding: const EdgeInsets.fromLTRB(14, 3, 6, 3),
                           decoration: BoxDecoration(
                               border: Border.all(color: green, width: 2),
@@ -272,7 +427,8 @@ class _ListPageState extends State<ListPage> {
                             const Icon(Icons.chevron_right),
                           ]),
                         ),
-                        onTap: () => open(x),
+                        onTap: () => selected.isEmpty ? open(x) : toggle(x['id']),
+                        onLongPress: () => toggle(x['id']),
                       ),
                     ),
                 ]);

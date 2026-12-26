@@ -4,7 +4,8 @@ import 'rooms.dart';
 import 'session.dart';
 
 class CategoriesPage extends StatefulWidget {
-  const CategoriesPage({super.key});
+  const CategoriesPage({super.key, required this.room});
+  final Row_ room;
   @override
   State<CategoriesPage> createState() => _CategoriesPageState();
 }
@@ -14,7 +15,11 @@ class _CategoriesPageState extends State<CategoriesPage> {
   late Future<List<Row_>> rows = load();
 
   Future<List<Row_>> load() =>
-      db.from('categories').select().eq('deleted', false);
+      db
+      .from('categories')
+      .select()
+      .eq('room_id', widget.room['id'])
+      .eq('deleted', false);
 
   Future<void> write(Future<void> Function() job) async {
     try {
@@ -38,7 +43,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
     }
     write(() async {
       await db.from('categories').insert(
-          {'id': uuid(), 'name': n, 'deduction': d, 'updated_at': now()});
+          {'id': uuid(), 'room_id': widget.room['id'], 'name': n, 'deduction': d, 'updated_at': now()});
       name.clear();
       cut.clear();
     });

@@ -165,6 +165,12 @@ class _SessionPageState extends State<SessionPage> {
     return max(0.0, r);
   }
 
+  Color tone(double r) => r >= 80
+      ? green
+      : r >= 50
+          ? Colors.amber
+          : red;
+
   double seconds() {
     var t = (x['elapsed_seconds'] as num? ?? 0).toDouble();
     final since = x['running_since'] as int?;
@@ -180,9 +186,13 @@ class _SessionPageState extends State<SessionPage> {
 
   Future<void> start() async {
     final room = await membersOf(x['room_id']);
-    final all = await db.from('categories').select().eq('deleted', false);
+    final all = await db
+        .from('categories')
+        .select()
+        .eq('room_id', x['room_id'])
+        .eq('deleted', false);
     if (room.isEmpty || all.isEmpty) {
-      if (mounted) say(context, 'Marka hore ku dar xubno iyo categories');
+      if (mounted) say(context, 'Qolkan ku dar xubno iyo categories');
       return;
     }
     await db.from('session_categories').upsert([
@@ -277,8 +287,31 @@ class _SessionPageState extends State<SessionPage> {
       appBar: AppBar(title: Text(x['name'])),
       body: Column(children: [
         if (busy) const LinearProgressIndicator(),
-        Text('${two(t ~/ 3600)}:${two(t ~/ 60 % 60)}:${two(t % 60)}',
-            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold)),
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                  colors: [Color(0xFF0B1F63), Color(0xFF12300A)]),
+              border: Border.all(color: green),
+              borderRadius: BorderRadius.circular(22)),
+          child: Column(children: [
+            Text(
+                status == 'running'
+                    ? '● Fadhigu wuu socdaa'
+                    : status == 'paused'
+                        ? 'La hakiyay'
+                        : done
+                            ? 'Dhammaaday'
+                            : 'Diyaar',
+                style: const TextStyle(color: green)),
+            Text('${two(t ~/ 3600)}:${two(t ~/ 60 % 60)}:${two(t % 60)}',
+                style: const TextStyle(
+                    fontSize: 44, fontWeight: FontWeight.bold)),
+            Text('${members.length} xubnood'),
+          ]),
+        ),
         if (!done)
           Wrap(spacing: 10, children: [
             if (status == 'draft') button('Bilow Fadhi', green, start),
@@ -305,34 +338,57 @@ class _SessionPageState extends State<SessionPage> {
               style: TextStyle(fontSize: 11)),
         Expanded(
           child: ListView(children: [
-            for (final m in list)
-              Card(
-                margin: const EdgeInsets.all(6),
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Column(children: [
-                    Row(children: [
-                      Expanded(child: Text(m['name_snapshot'])),
-                      Text('${result(m).toStringAsFixed(result(m) % 1 == 0 ? 0 : 2)}%',
-                          style: const TextStyle(fontSize: 22, color: green)),
-                    ]),
-                    Wrap(spacing: 8, children: [
-                      for (final c in cats)
-                        GestureDetector(
-                          onLongPress: live && !busy
-                              ? () => run(() => change(m, c, -1))
-                              : null,
-                          child: ActionChip(
-                            label: Text(
-                                '${c['name']} ${counts['${m['id']}|${c['category_id']}'] ?? 0}'),
-                            onPressed: live && !busy
-                                ? () => run(() => change(m, c, 1))
+            for (final (i, m) in list.indexed)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: const Color(0xFF0D1322),
+                    border: Border.all(color: tone(result(m)), width: 1.5),
+                    borderRadius: BorderRadius.circular(18)),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        CircleAvatar(
+                            backgroundColor: tone(result(m)),
+                            foregroundColor: Colors.white,
+                            child: Text('${i + 1}')),
+                        const SizedBox(width: 10),
+                        Expanded(
+                            child: Text(m['name_snapshot'],
+                                style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold))),
+                        Text(
+                            '${result(m).toStringAsFixed(result(m) % 1 == 0 ? 0 : 2)}%',
+                            style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: tone(result(m)))),
+                      ]),
+                      const SizedBox(height: 10),
+                      LinearProgressIndicator(
+                          value: result(m) / 100,
+                          minHeight: 6,
+                          borderRadius: BorderRadius.circular(6),
+                          color: tone(result(m))),
+                      Wrap(spacing: 8, children: [
+                        for (final c in cats)
+                          GestureDetector(
+                            onLongPress: live && !busy
+                                ? () => run(() => change(m, c, -1))
                                 : null,
+                            child: ActionChip(
+                              label: Text(
+                                  '${c['name']}  ${counts['${m['id']}|${c['category_id']}'] ?? 0}'),
+                              onPressed: live && !busy
+                                  ? () => run(() => change(m, c, 1))
+                                  : null,
+                            ),
                           ),
-                        ),
+                      ]),
                     ]),
-                  ]),
-                ),
               ),
           ]),
         ),
