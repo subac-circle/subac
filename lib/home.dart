@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'menu.dart';
+import 'more.dart';
 import 'rooms.dart';
 
 const shade = [Shadow(color: Colors.black, blurRadius: 8)];
@@ -28,7 +29,9 @@ class _ShellState extends State<Shell> {
             ? Home(openRooms: () => setState(() => tab = 1))
             : tab == 1
                 ? const RoomsPage()
-                : Center(child: Text(names[tab])),
+                : tab == 2
+                    ? const HistoryPage()
+                    : Center(child: Text(names[tab])),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           height: 66,

@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'home.dart';
+import 'more.dart';
 import 'session.dart';
 
 SupabaseClient get db => Supabase.instance.client;
@@ -176,6 +177,14 @@ class _ListPageState extends State<ListPage> {
                       context,
                       MaterialPageRoute(
                           builder: (_) => MembersPage(room: widget.room!)))),
+            if (isRooms)
+              IconButton(
+                  tooltip: 'Categories',
+                  icon: const Icon(Icons.category),
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const CategoriesPage()))),
             if (isRooms)
               IconButton(
                   tooltip: 'Ka bax',

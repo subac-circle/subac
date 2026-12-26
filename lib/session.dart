@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'home.dart';
 import 'rooms.dart';
@@ -84,16 +86,27 @@ class SessionPage extends StatefulWidget {
 }
 
 class _SessionPageState extends State<SessionPage> {
-  late String status = widget.session['status'];
-  List<Row_> members = [];
-  Map<String, int> score = {};
+  Row_ get x => widget.session;
+  String get id => x['id'];
+  String get status => x['status'];
+  List<Row_> members = [], cats = [];
+  Map<String, int> counts = {}; // "xubin|category" -> tirada
   bool busy = true;
-  String get id => widget.session['id'];
+  late final Timer tick;
 
   @override
   void initState() {
     super.initState();
+    tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (status == 'running') setState(() {});
+    });
     run(load);
+  }
+
+  @override
+  void dispose() {
+    tick.cancel();
+    super.dispose();
   }
 
   Future<void> run(Future<void> Function() job) async {
@@ -107,31 +120,67 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   Future<void> load() async {
-    final m = await db
+    members = await db
         .from('session_members')
         .select()
         .eq('session_id', id)
-        .order('sort');
+        .order('sort', ascending: true);
+    cats = await db.from('session_categories').select().eq('session_id', id);
     final events = await db
         .from('score_events')
-        .select('session_member_id, delta')
+        .select('session_member_id, category_id, delta')
         .eq('session_id', id);
-    final total = <String, int>{};
+    counts = {};
     for (final e in events) {
-      final k = e['session_member_id'] as String;
-      total[k] = (total[k] ?? 0) + (e['delta'] as int);
+      final k = '${e['session_member_id']}|${e['category_id']}';
+      counts[k] = (counts[k] ?? 0) + (e['delta'] as int);
     }
-    members = m;
-    score = total;
+  }
+
+  double result(Row_ m) {
+    var r = 100.0;
+    for (final c in cats) {
+      r -= (counts['${m['id']}|${c['category_id']}'] ?? 0) *
+          (c['deduction'] as num);
+    }
+    return max(0.0, r);
+  }
+
+  double seconds() {
+    var t = (x['elapsed_seconds'] as num? ?? 0).toDouble();
+    final since = x['running_since'] as int?;
+    if (since != null) t += max(0, now() - since) / 1000;
+    return t;
+  }
+
+  Future<void> save(Row_ values) async {
+    values['updated_at'] = now();
+    await db.from('sessions').update(values).eq('id', id);
+    x.addAll(values);
   }
 
   Future<void> start() async {
-    final room = await membersOf(widget.session['room_id']);
-    if (room.isEmpty) {
-      if (mounted) say(context, 'Marka hore xubno ku dar qolka');
+    final room = await membersOf(x['room_id']);
+    final all = await db.from('categories').select().eq('deleted', false);
+    if (room.isEmpty || all.isEmpty) {
+      if (mounted) say(context, 'Marka hore ku dar xubno iyo categories');
       return;
     }
-    final have = members.map((m) => m['source_member_id']).toSet();
+    await db.from('session_categories').upsert([
+      for (final c in all)
+        {
+          'session_id': id,
+          'category_id': c['id'],
+          'name': c['name'],
+          'deduction': c['deduction'],
+        }
+    ], onConflict: 'session_id,category_id', ignoreDuplicates: true);
+    final have = (await db
+            .from('session_members')
+            .select('source_member_id')
+            .eq('session_id', id))
+        .map((m) => m['source_member_id'])
+        .toSet();
     final missing = [
       for (final (i, m) in room.indexed)
         if (!have.contains(m['id']))
@@ -143,79 +192,105 @@ class _SessionPageState extends State<SessionPage> {
             'sort': i,
           }
     ];
-    if (missing.isNotEmpty) {
-      await db.from('session_members').insert(missing);
-    }
-    await setStatus('running', 'start_time');
+    if (missing.isNotEmpty) await db.from('session_members').insert(missing);
+    final t = now();
+    await save({'status': 'running', 'start_time': t, 'running_since': t});
     await load();
   }
 
-  Future<void> setStatus(String value, String timeColumn) async {
-    final t = now();
-    await db
-        .from('sessions')
-        .update({'status': value, timeColumn: t, 'updated_at': t})
-        .eq('id', id);
-    status = value;
-    widget.session['status'] = value;
-  }
+  Future<void> pause() => save({
+        'status': 'paused',
+        'elapsed_seconds': seconds(),
+        'running_since': null,
+        'paused_at': now(),
+      });
 
-  Future<void> point(String member, int delta) async {
+  Future<void> resume() =>
+      save({'status': 'running', 'running_since': now(), 'paused_at': null});
+
+  Future<void> stop() => save({
+        'status': 'completed',
+        'elapsed_seconds': seconds(),
+        'running_since': null,
+        'paused_at': null,
+        'end_time': now(),
+      });
+
+  Future<void> change(Row_ m, Row_ c, int delta) async {
+    final k = '${m['id']}|${c['category_id']}';
+    if ((counts[k] ?? 0) + delta < 0) return;
     await db.from('score_events').insert({
       'id': uuid(),
       'session_id': id,
-      'session_member_id': member,
-      'category_id': id,
+      'session_member_id': m['id'],
+      'category_id': c['category_id'],
       'delta': delta,
       'created_at': now(),
     });
-    score[member] = (score[member] ?? 0) + delta;
+    counts[k] = (counts[k] ?? 0) + delta;
   }
 
   @override
   Widget build(BuildContext context) {
-    final running = status == 'running';
+    final live = status == 'running' || status == 'paused';
+    final done = status == 'completed';
+    final t = seconds().floor();
+    String two(int n) => '$n'.padLeft(2, '0');
+    final list = [...members];
+    if (done) list.sort((a, b) => result(b).compareTo(result(a)));
+    Widget button(String label, Color color, Future<void> Function() job) =>
+        FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: color),
+            onPressed: busy ? null : () => run(job),
+            child: Text(label));
     return Scaffold(
-      appBar: AppBar(title: Text(widget.session['name'])),
-      floatingActionButton: status == 'completed'
-          ? null
-          : FloatingActionButton.extended(
-              backgroundColor: running ? red : green,
-              onPressed: busy
-                  ? null
-                  : () => run(running
-                      ? () => setStatus('completed', 'end_time')
-                      : start),
-              label: Text(running ? 'Dhammee' : 'Bilow Fadhi'),
-            ),
+      appBar: AppBar(title: Text(x['name'])),
       body: Column(children: [
         if (busy) const LinearProgressIndicator(),
+        Text('${two(t ~/ 3600)}:${two(t ~/ 60 % 60)}:${two(t % 60)}',
+            style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold)),
+        if (!done)
+          Wrap(spacing: 10, children: [
+            if (status == 'draft') button('Bilow Fadhi', green, start),
+            if (status == 'running') button('Haki', brown, pause),
+            if (status == 'paused') button('Sii wad', green, resume),
+            if (live) button('Dhammee', red, stop),
+          ]),
+        if (live)
+          const Text('Taabo: +1  •  Si dheer u hay: -1',
+              style: TextStyle(fontSize: 11)),
         Expanded(
-          child: members.isEmpty
-              ? const Center(child: Text('Taabo "Bilow Fadhi"'))
-              : ListView(children: [
-                  for (final m in members)
-                    ListTile(
-                      title: Text(m['name_snapshot']),
-                      trailing:
-                          Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (running)
-                          IconButton(
-                              icon: const Icon(Icons.remove_circle, color: red),
-                              onPressed: busy
-                                  ? null
-                                  : () => run(() => point(m['id'], -1))),
-                        Text('${score[m['id']] ?? 0}',
-                            style: const TextStyle(fontSize: 20)),
-                        if (running)
-                          IconButton(
-                              icon: const Icon(Icons.add_circle, color: green),
-                              onPressed: busy
-                                  ? null
-                                  : () => run(() => point(m['id'], 1))),
-                      ]),
-                    ),
-                ]),
+          child: ListView(children: [
+            for (final m in list)
+              Card(
+                margin: const EdgeInsets.all(6),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(children: [
+                    Row(children: [
+                      Expanded(child: Text(m['name_snapshot'])),
+                      Text('${result(m).toStringAsFixed(result(m) % 1 == 0 ? 0 : 2)}%',
+                          style: const TextStyle(fontSize: 22, color: green)),
+                    ]),
+                    Wrap(spacing: 8, children: [
+                      for (final c in cats)
+                        GestureDetector(
+                          onLongPress: live && !busy
+                              ? () => run(() => change(m, c, -1))
+                              : null,
+                          child: ActionChip(
+                            label: Text(
+                                '${c['name']} ${counts['${m['id']}|${c['category_id']}'] ?? 0}'),
+                            onPressed: live && !busy
+                                ? () => run(() => change(m, c, 1))
+                                : null,
+                          ),
+                        ),
+                    ]),
+                  ]),
+                ),
+              ),
+          ]),
         ),
       ]),
     );
