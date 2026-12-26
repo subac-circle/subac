@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'menu.dart';
+import 'rooms.dart';
 
 const shade = [Shadow(color: Colors.black, blurRadius: 8)];
 const green = Color(0xFF8BBF00), blue = Color(0xFF0A3FD1);
@@ -23,7 +24,11 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) => Scaffold(
         drawer: const SideMenu(),
-        body: tab == 0 ? const Home() : Center(child: Text(names[tab])),
+        body: tab == 0
+            ? Home(openRooms: () => setState(() => tab = 1))
+            : tab == 1
+                ? const RoomsPage()
+                : Center(child: Text(names[tab])),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           height: 66,
@@ -44,7 +49,8 @@ class _ShellState extends State<Shell> {
 }
 
 class Home extends StatelessWidget {
-  const Home({super.key});
+  const Home({super.key, required this.openRooms});
+  final VoidCallback openRooms;
 
   Widget stat(IconData i, Color c, String t) => Expanded(
         child: Container(
@@ -90,7 +96,9 @@ class Home extends StatelessWidget {
                   backgroundColor: col,
                   child: const Icon(Icons.chevron_right,
                       size: 16, color: Colors.white)),
-              onTap: () => soon(c),
+              onTap: () => t == 'Samee Qol' || t == 'Bilow Fadhi'
+                  ? openRooms()
+                  : soon(c),
             ),
           ),
         ),
