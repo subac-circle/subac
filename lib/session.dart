@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
@@ -6,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'audio.dart';
 import 'cache.dart';
 import 'home.dart';
+import 'quran_index.dart';
+import 'turns.dart';
 import 'rooms.dart';
 
 typedef Row_ = Map<String, dynamic>;
@@ -227,6 +230,68 @@ class _SessionPageState extends State<SessionPage> {
           ? Colors.amber
           : red;
 
+  bool get hasTurns =>
+      x['type'] == 'listeningGroup' || x['type'] == 'competition';
+  int get turn => members.isEmpty
+      ? 0
+      : (x['current_turn_index'] as int? ?? 0) % members.length;
+
+  int get turnLeft {
+    final since = x['turn_started_at'] as int?;
+    final until = status == 'paused' ? x['paused_at'] as int? : null;
+    final total = x['turn_duration_s'] as int? ?? 300;
+    if (since == null) return total;
+    return max(0, total - ((until ?? now()) - since) ~/ 1000);
+  }
+
+  int get startPage {
+    try {
+      return jsonDecode(x['quran_selections'])[0]['page'] as int;
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  Future<int> nextTurn() async {
+    await run(() => save({
+          'current_turn_index': (turn + 1) % members.length,
+          'turn_started_at': now(),
+        }));
+    return turn;
+  }
+
+  Future<void> pickSurah() async {
+    final index = await QIndex.load();
+    if (!mounted) return;
+    final p = await Navigator.push<int>(
+        context, MaterialPageRoute(builder: (_) => IndexPage(index)));
+    if (p != null) {
+      await run(() => save({
+            'quran_selections': jsonEncode([
+              {'page': p}
+            ])
+          }));
+    }
+  }
+
+  Future<void> openMushaf() async {
+    final index = await QIndex.load();
+    if (!mounted) return;
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => SessionMushaf(
+                  index: index,
+                  page: startPage,
+                  members: members,
+                  cats: cats,
+                  turn: turn,
+                  onNext: hasTurns ? nextTurn : null,
+                  onMistake: (m, c) => run(() => change(m, c, 1)),
+                )));
+    if (mounted) setState(() {});
+  }
+
   double seconds() {
     var t = (x['elapsed_seconds'] as num? ?? 0).toDouble();
     final since = x['running_since'] as int?;
@@ -279,7 +344,13 @@ class _SessionPageState extends State<SessionPage> {
     ];
     if (missing.isNotEmpty) await db.from('session_members').insert(missing);
     final t = now();
-    await save({'status': 'running', 'start_time': t, 'running_since': t});
+    await save({
+      'status': 'running',
+      'start_time': t,
+      'running_since': t,
+      'current_turn_index': 0,
+      'turn_started_at': t,
+    });
     await beginAudio();
     await load();
   }
@@ -295,8 +366,15 @@ class _SessionPageState extends State<SessionPage> {
   }
 
   Future<void> resume() async {
-    await save(
-        {'status': 'running', 'running_since': now(), 'paused_at': null});
+    final since = x['turn_started_at'] as int?;
+    final paused = x['paused_at'] as int?;
+    await save({
+      'status': 'running',
+      'running_since': now(),
+      'paused_at': null,
+      if (since != null && paused != null)
+        'turn_started_at': since + now() - paused,
+    });
     await beginAudio();
   }
 
@@ -382,6 +460,32 @@ class _SessionPageState extends State<SessionPage> {
             if (status == 'paused') button('Sii wad', green, resume),
             if (live) button('Dhammee', red, stop),
           ]),
+        if (!done)
+          Wrap(spacing: 8, children: [
+            OutlinedButton.icon(
+                icon: const Icon(Icons.list),
+                label: Text('Suurad • bog $startPage'),
+                onPressed: busy ? null : pickSurah),
+            if (live && members.isNotEmpty)
+              OutlinedButton.icon(
+                  icon: const Icon(Icons.menu_book),
+                  label: const Text('Mushafka'),
+                  onPressed: openMushaf),
+          ]),
+        if (live && hasTurns && members.isNotEmpty)
+          Card(
+            color: const Color(0xFF12300A),
+            child: ListTile(
+              leading: const Icon(Icons.record_voice_over, color: green),
+              title: Text('Hadda: ${members[turn]['name_snapshot']}'),
+              subtitle: Text(
+                  'Waqti: ${two(turnLeft ~/ 60)}:${two(turnLeft % 60)}',
+                  style: TextStyle(color: turnLeft == 0 ? red : null)),
+              trailing: FilledButton(
+                  onPressed: busy ? null : nextTurn,
+                  child: const Text('Xiga')),
+            ),
+          ),
         if (recordingId == id && status == 'running')
           const Text('● Codka waa la duubayaa', style: TextStyle(color: red)),
         if (!live)
