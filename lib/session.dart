@@ -29,10 +29,19 @@ class _MembersPageState extends State<MembersPage> {
   late Future<List<Row_>> rows = membersOf(widget.room['id']);
 
   Future<void> add() async {
-    final n = name.text.trim();
+    var n = name.text.trim();
     if (n.isEmpty) return;
-    name.clear();
     try {
+      if (RegExp(r'^\d{8}$').hasMatch(n)) {
+        final found = await db
+            .rpc('find_member', params: {'p_code': int.parse(n)}) as String?;
+        if (found == null) {
+          if (mounted) say(context, 'ID-gaas lama helin');
+          return;
+        }
+        n = found;
+      }
+      name.clear();
       final t = now();
       await db.from('room_members').insert({
         'id': uuid(),
@@ -61,7 +70,7 @@ class _MembersPageState extends State<MembersPage> {
               controller: name,
               onSubmitted: (_) => add(),
               decoration: InputDecoration(
-                labelText: 'Magaca xubinta',
+                labelText: 'Magaca ama ID-ga (8 lambar)',
                 suffixIcon:
                     IconButton(icon: const Icon(Icons.add), onPressed: add),
               ),

@@ -21,24 +21,32 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
-  int tab = 0;
+  int tab = 0, last = 0;
   static const names = ['Home', 'Qolka', 'Quran', 'Profile'];
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope(
+        canPop: tab != 2,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) setState(() => tab = last);
+        },
+        child: Scaffold(
         drawer: const SideMenu(),
         body: tab == 0
             ? Home(openRooms: () => setState(() => tab = 1))
             : tab == 1
                 ? const RoomsPage()
                 : tab == 2
-                    ? const QuranTab()
+                    ? QuranTab(onBack: () => setState(() => tab = last))
                     : const ProfilePage(),
-        bottomNavigationBar: NavigationBar(
+        bottomNavigationBar: tab == 2 ? null : NavigationBar(
           selectedIndex: tab,
           height: 66,
           indicatorColor: green,
           backgroundColor: const Color(0xFF0B0E14),
-          onDestinationSelected: (i) => setState(() => tab = i),
+          onDestinationSelected: (i) => setState(() {
+            last = tab;
+            tab = i;
+          }),
           destinations: [
             for (final (i, icon) in [
               Icons.home,
@@ -49,7 +57,7 @@ class _ShellState extends State<Shell> {
               NavigationDestination(icon: Icon(icon), label: names[i]),
           ],
         ),
-      );
+      ));
 }
 
 class Home extends StatelessWidget {

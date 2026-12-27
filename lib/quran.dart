@@ -53,13 +53,14 @@ Future<List<dynamic>> ensurePage(int n) async {
       '$_fonts/zonetecde/mushaf-layout/d826d1b6640483ae02707a050774e6b0665ffce2/fonts/Surahs.ttf');
   await font('p$n', 'p$n.ttf',
       '$_fonts/quran/quran.com-frontend-next/production/public/fonts/quran/hafs/v2/ttf/p$n.ttf');
-  final f = await fetch('p$n.json',
-      'https://api.quran.com/api/v4/verses/by_page/$n?words=true&word_fields=code_v2,line_number&mushaf=1&per_page=50');
+  final f = await fetch('v2_p$n.json',
+      'https://api.quran.com/api/v4/verses/by_page/$n?words=true&word_fields=code_v2,line_number&fields=text_uthmani&mushaf=1&per_page=50');
   return jsonDecode(await f.readAsString())['verses'] as List;
 }
 
 class QuranTab extends StatefulWidget {
-  const QuranTab({super.key});
+  const QuranTab({super.key, required this.onBack});
+  final VoidCallback onBack;
   @override
   State<QuranTab> createState() => _QuranTabState();
 }
@@ -151,7 +152,10 @@ class _QuranTabState extends State<QuranTab> {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                         color: Colors.black, fontWeight: FontWeight.bold))),
-            const SizedBox(width: 48),
+            IconButton(
+                tooltip: 'Ku noqo',
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_forward, color: Colors.black)),
           ]),
           if (progress != null)
             Text(progress!, style: const TextStyle(color: Colors.black)),
@@ -199,6 +203,16 @@ class _MushafPageState extends State<MushafPage> {
       () => TapGestureRecognizer()
         ..onTap =
             () => setState(() => selected = selected == key ? null : key));
+
+  Future<void> copy(List<dynamic> verses) async {
+    final v = verses.firstWhere((v) => v['verse_key'] == selected);
+    await Clipboard.setData(
+        ClipboardData(text: '${v['text_uthmani']} [$selected]'));
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Waa la koobiyeeyay')));
+    }
+  }
 
   Widget frame(int surah) => Container(
         width: 520,
@@ -323,6 +337,23 @@ class _MushafPageState extends State<MushafPage> {
               child: Padding(
                   padding: const EdgeInsets.all(10), child: page(s.data!)),
             ),
+            if (selected != null)
+              Material(
+                color: const Color(0xFF0D1B12),
+                child: Row(children: [
+                  const SizedBox(width: 16),
+                  Expanded(
+                      child: Text('Aayad $selected',
+                          style: const TextStyle(color: Colors.white))),
+                  TextButton.icon(
+                      icon: const Icon(Icons.copy),
+                      label: const Text('Copy'),
+                      onPressed: () => copy(s.data!)),
+                  IconButton(
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      onPressed: () => setState(() => selected = null)),
+                ]),
+              ),
           ]);
         },
       );
