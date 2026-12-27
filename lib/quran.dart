@@ -20,11 +20,17 @@ Future<File> fetch(String name, String url) async {
   if (await f.exists()) return f;
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
   try {
-    final res = await (await client.getUrl(Uri.parse(url))).close();
-    if (res.statusCode != 200) throw HttpException('${res.statusCode}');
+    final req = await client.getUrl(Uri.parse(url));
+    req.headers
+      ..set(HttpHeaders.userAgentHeader, 'SubacQuran/3.0 (Android)')
+      ..set(HttpHeaders.acceptHeader, '*/*');
+    final res = await req.close();
+    if (res.statusCode != 200) throw 'HTTP ${res.statusCode}';
     final tmp = File('${f.path}.tmp');
     await res.pipe(tmp.openWrite());
     return await tmp.rename(f.path);
+  } catch (e) {
+    throw '$name • ${Uri.parse(url).host}\n$e';
   } finally {
     client.close();
   }
@@ -122,7 +128,9 @@ class _QuranTabState extends State<QuranTab> {
   @override
   Widget build(BuildContext context) {
     if (pages == null) return const Center(child: CircularProgressIndicator());
-    return ColoredBox(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: ColoredBox(
       color: const Color(0xFFF7F2E7),
       child: SafeArea(
         child: Column(children: [
@@ -161,7 +169,7 @@ class _QuranTabState extends State<QuranTab> {
           ),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -274,11 +282,23 @@ class _MushafPageState extends State<MushafPage> {
         builder: (context, s) {
           if (s.hasError) {
             return Center(
-              child: FilledButton(
-                  onPressed: () => setState(() {
-                        data = ensurePage(widget.n);
-                      }),
-                  child: const Text('Internet ayaa loo baahan yahay. Isku day')),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('Bogga lama soo dejin karin',
+                      style: TextStyle(color: Colors.black, fontSize: 18)),
+                  const SizedBox(height: 8),
+                  SelectableText('${s.error}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                      onPressed: () => setState(() {
+                            data = ensurePage(widget.n);
+                          }),
+                      child: const Text('Isku day')),
+                ]),
+              ),
             );
           }
           if (!s.hasData) {
