@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'menu.dart';
 import 'profile.dart';
-import 'more.dart';
+import 'quran.dart';
 import 'rooms.dart';
 
 const shade = [Shadow(color: Colors.black, blurRadius: 8)];
@@ -31,7 +31,7 @@ class _ShellState extends State<Shell> {
             : tab == 1
                 ? const RoomsPage()
                 : tab == 2
-                    ? const Center(child: Text('Quraanka wuu soo socdaa'))
+                    ? const QuranTab()
                     : const ProfilePage(),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
