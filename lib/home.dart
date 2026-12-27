@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'menu.dart';
+import 'profile.dart';
 import 'more.dart';
 import 'rooms.dart';
 
@@ -21,7 +22,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int tab = 0;
-  static const names = ['Home', 'Qolka', 'Tariikh', 'Settings'];
+  static const names = ['Home', 'Qolka', 'Quran', 'Profile'];
   @override
   Widget build(BuildContext context) => Scaffold(
         drawer: const SideMenu(),
@@ -30,8 +31,8 @@ class _ShellState extends State<Shell> {
             : tab == 1
                 ? const RoomsPage()
                 : tab == 2
-                    ? const HistoryPage()
-                    : Center(child: Text(names[tab])),
+                    ? const Center(child: Text('Quraanka wuu soo socdaa'))
+                    : const ProfilePage(),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           height: 66,
@@ -42,8 +43,8 @@ class _ShellState extends State<Shell> {
             for (final (i, icon) in [
               Icons.home,
               Icons.meeting_room,
-              Icons.bar_chart,
-              Icons.settings
+              Icons.menu_book,
+              Icons.person
             ].indexed)
               NavigationDestination(icon: Icon(icon), label: names[i]),
           ],

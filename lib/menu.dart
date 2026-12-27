@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'home.dart';
+import 'more.dart';
 
 class SideMenu extends StatelessWidget {
   const SideMenu({super.key});
 
-  Widget item(BuildContext c, IconData i, Color col, String t) => Padding(
+  Widget item(BuildContext c, IconData i, Color col, String t,
+          [Widget? page]) =>
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
         child: Material(
           color: col.withOpacity(.2),
@@ -16,8 +19,14 @@ class SideMenu extends StatelessWidget {
             title: Text(t),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              soon(c);
-              Navigator.pop(c);
+              if (page == null) {
+                soon(c);
+                Navigator.pop(c);
+              } else {
+                final nav = Navigator.of(c);
+                nav.pop();
+                nav.push(MaterialPageRoute(builder: (_) => page));
+              }
             },
           ),
         ),
@@ -46,6 +55,7 @@ class SideMenu extends StatelessWidget {
                     style: TextStyle(fontStyle: FontStyle.italic)),
                 const SizedBox(height: 14),
                 item(context, Icons.groups, green, 'Members'),
+                item(context, Icons.history, blue, 'Tariikh', const HistoryPage()),
                 item(context, Icons.info, blue, 'About'),
                 item(context, Icons.settings, green, 'Settings'),
                 item(context, Icons.login, brown, 'Sign Up / Sign In'),
