@@ -48,9 +48,9 @@ Future<void> font(String family, String file, String url) async {
 
 Future<List<dynamic>> ensurePage(int n) async {
   await font('bsml', 'bsml.ttf',
-      '$_fonts/zonetecde/mushaf-layout/main/fonts/QPC2/QPC2BSML.ttf');
+      '$_fonts/zonetecde/mushaf-layout/d826d1b6640483ae02707a050774e6b0665ffce2/fonts/QPC2/QPC2BSML.ttf');
   await font('surahs', 'surahs.ttf',
-      '$_fonts/zonetecde/mushaf-layout/main/fonts/Surahs.ttf');
+      '$_fonts/zonetecde/mushaf-layout/d826d1b6640483ae02707a050774e6b0665ffce2/fonts/Surahs.ttf');
   await font('p$n', 'p$n.ttf',
       '$_fonts/quran/quran.com-frontend-next/production/public/fonts/quran/hafs/v2/ttf/p$n.ttf');
   final f = await fetch('p$n.json',
