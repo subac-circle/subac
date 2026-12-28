@@ -15,7 +15,11 @@ Future<File> qFile(String name) async {
 }
 
 /// Hal mar soo dejiya, kadib telefoonka ka akhriya.
-Future<File> fetch(String name, String url) async {
+final _busy = <String, Future<File>>{};
+Future<File> fetch(String name, String url) => _busy[name] ??=
+    _fetch(name, url).whenComplete(() => _busy.remove(name));
+
+Future<File> _fetch(String name, String url) async {
   final f = await qFile(name);
   if (await f.exists()) return f;
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 30);
@@ -36,6 +40,31 @@ Future<File> fetch(String name, String url) async {
   }
 }
 
+String _fontUrl(int n) =>
+    '$_fonts/quran/quran.com-frontend-next/production/public/fonts/quran/hafs/v2/ttf/p$n.ttf';
+String _dataUrl(int n) =>
+    'https://api.quran.com/api/v4/verses/by_page/$n?words=true&word_fields=code_v2,line_number&fields=text_uthmani&mushaf=1&per_page=50';
+
+/// Socda xataa marka tab-ka Quraanka laga baxo.
+final downloading = ValueNotifier<String?>(null);
+final downloadError = ValueNotifier<bool>(false);
+
+Future<void> downloadAll() async {
+  if (downloading.value != null) return;
+  downloadError.value = false;
+  try {
+    for (var n = 1; n <= 604; n++) {
+      downloading.value = 'La soo dejinayaa $n / 604';
+      // Kaydi oo keliya; xusuusta ha gelin.
+      await fetch('p$n.ttf', _fontUrl(n));
+      await fetch('v2_p$n.json', _dataUrl(n));
+    }
+  } catch (_) {
+    downloadError.value = true;
+  }
+  downloading.value = null;
+}
+
 final _loaded = <String>{};
 Future<void> font(String family, String file, String url) async {
   if (_loaded.contains(family)) return;
@@ -51,10 +80,8 @@ Future<List<dynamic>> ensurePage(int n) async {
       '$_fonts/zonetecde/mushaf-layout/d826d1b6640483ae02707a050774e6b0665ffce2/fonts/QPC2/QPC2BSML.ttf');
   await font('surahs', 'surahs.ttf',
       '$_fonts/zonetecde/mushaf-layout/d826d1b6640483ae02707a050774e6b0665ffce2/fonts/Surahs.ttf');
-  await font('p$n', 'p$n.ttf',
-      '$_fonts/quran/quran.com-frontend-next/production/public/fonts/quran/hafs/v2/ttf/p$n.ttf');
-  final f = await fetch('v2_p$n.json',
-      'https://api.quran.com/api/v4/verses/by_page/$n?words=true&word_fields=code_v2,line_number&fields=text_uthmani&mushaf=1&per_page=50');
+  await font('p$n', 'p$n.ttf', _fontUrl(n));
+  final f = await fetch('v2_p$n.json', _dataUrl(n));
   return jsonDecode(await f.readAsString())['verses'] as List;
 }
 
@@ -70,7 +97,6 @@ class _QuranTabState extends State<QuranTab> {
   QIndex? index;
   int page = 1;
   int? mark;
-  String? progress;
 
   @override
   void initState() {
@@ -95,22 +121,6 @@ class _QuranTabState extends State<QuranTab> {
 
   void go(int p) => pages!.jumpToPage(p.clamp(1, 604) - 1);
 
-  Future<void> downloadAll() async {
-    if (progress != null) return;
-    try {
-      for (var n = 1; n <= 604 && mounted; n++) {
-        await ensurePage(n);
-        setState(() => progress = 'La soo dejinayaa $n / 604');
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Way kala go’day. Mar kale taabo si ay u socoto')));
-      }
-    }
-    if (mounted) setState(() => progress = null);
-  }
-
   Future<void> menu(String v) async {
     if (v == 'index') {
       final p = await Navigator.push<int>(
@@ -122,7 +132,7 @@ class _QuranTabState extends State<QuranTab> {
     } else if (v == 'goto' && mark != null) {
       go(mark!);
     } else if (v == 'all') {
-      await downloadAll();
+      downloadAll();
     }
   }
 
@@ -157,8 +167,17 @@ class _QuranTabState extends State<QuranTab> {
                 onPressed: widget.onBack,
                 icon: const Icon(Icons.arrow_forward, color: Colors.black)),
           ]),
-          if (progress != null)
-            Text(progress!, style: const TextStyle(color: Colors.black)),
+          ValueListenableBuilder<String?>(
+              valueListenable: downloading,
+              builder: (_, v, __) => v == null
+                  ? const SizedBox.shrink()
+                  : Text(v, style: const TextStyle(color: Colors.black))),
+          ValueListenableBuilder<bool>(
+              valueListenable: downloadError,
+              builder: (_, failed, __) => failed
+                  ? const Text('Way kala go’day. ⋮ → Soo deji dhammaan',
+                      style: TextStyle(color: Colors.red))
+                  : const SizedBox.shrink()),
           Expanded(
             child: PageView.builder(
               controller: pages,
@@ -188,7 +207,7 @@ class MushafPage extends StatefulWidget {
 class _MushafPageState extends State<MushafPage> {
   late Future<List<dynamic>> data = ensurePage(widget.n);
   String? selected; // "surah:ayah"
-  final taps = <String, TapGestureRecognizer>{};
+  final taps = <String, LongPressGestureRecognizer>{};
 
   @override
   void dispose() {
@@ -198,11 +217,13 @@ class _MushafPageState extends State<MushafPage> {
     super.dispose();
   }
 
-  TapGestureRecognizer tap(String key) => taps.putIfAbsent(
+  LongPressGestureRecognizer tap(String key) => taps.putIfAbsent(
       key,
-      () => TapGestureRecognizer()
-        ..onTap =
-            () => setState(() => selected = selected == key ? null : key));
+      () => LongPressGestureRecognizer()
+        ..onLongPress = () {
+          HapticFeedback.selectionClick();
+          setState(() => selected = key);
+        });
 
   Future<void> copy(List<dynamic> verses) async {
     final v = verses.firstWhere((v) => v['verse_key'] == selected);
