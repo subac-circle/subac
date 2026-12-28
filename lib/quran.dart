@@ -17,7 +17,7 @@ Future<File> qFile(String name) async {
 /// Hal mar soo dejiya, kadib telefoonka ka akhriya.
 final _busy = <String, Future<File>>{};
 Future<File> fetch(String name, String url) => _busy[name] ??=
-    _fetch(name, url).whenComplete(() => _busy.remove(name));
+    _fetch(name, url).whenComplete(() { _busy.remove(name); });
 
 Future<File> _fetch(String name, String url) async {
   final f = await qFile(name);
