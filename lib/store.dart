@@ -71,6 +71,12 @@ class Store {
     } else if (op['kind'] == 'upsert') {
       await t.upsert(op['data'],
           onConflict: op['onConflict'], ignoreDuplicates: true);
+    } else if (op['kind'] == 'delete') {
+      var q = t.delete();
+      for (final f in op['filters'] as List) {
+        q = q.eq(f[1], f[2]);
+      }
+      await q;
     } else {
       var q = t.update(op['data']);
       for (final f in op['filters'] as List) {
@@ -145,6 +151,7 @@ class Q implements Future<List<R>> {
     .._order = c
     .._asc = ascending;
   Q insert(Object d) => this.._op = {'kind': 'insert', 'data': d};
+  Q delete() => this.._op = {'kind': 'delete', 'data': null};
   Q update(R d) => this.._op = {'kind': 'update', 'data': d};
   Q upsert(List<R> d, {String? onConflict, bool ignoreDuplicates = false}) =>
       this.._op = {'kind': 'upsert', 'data': d, 'onConflict': onConflict};
@@ -162,7 +169,9 @@ class Q implements Future<List<R>> {
     final op = _op;
     if (op != null) {
       final d = op['data'];
-      if (op['kind'] == 'update') {
+      if (op['kind'] == 'delete') {
+        rows.removeWhere(_match);
+      } else if (op['kind'] == 'update') {
         for (final row in rows.where(_match)) {
           row.addAll(d as R);
         }
