@@ -1,3 +1,4 @@
+import 'store.dart';
 import 'package:flutter/material.dart';
 import 'menu.dart';
 import 'profile.dart';
@@ -68,8 +69,7 @@ class Home extends StatelessWidget {
     try {
       if (db.auth.currentUser == null) return 0;
       final rooms = t.startsWith('Wadarta');
-      var q = db
-          .from(rooms ? 'rooms' : 'sessions')
+      var q = store.from(rooms ? 'rooms' : 'sessions')
           .select('id')
           .isFilter('deleted_at', null);
       if (!rooms) {

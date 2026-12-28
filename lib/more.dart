@@ -1,3 +1,4 @@
+import 'store.dart';
 import 'package:flutter/material.dart';
 import 'home.dart';
 import 'rooms.dart';
@@ -15,8 +16,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
   late Future<List<Row_>> rows = load();
 
   Future<List<Row_>> load() =>
-      db
-      .from('categories')
+      store.from('categories')
       .select()
       .eq('room_id', widget.room['id'])
       .eq('deleted', false);
@@ -42,7 +42,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
       return;
     }
     write(() async {
-      await db.from('categories').insert(
+      await store.from('categories').insert(
           {'id': uuid(), 'room_id': widget.room['id'], 'name': n, 'deduction': d, 'updated_at': now()});
       name.clear();
       cut.clear();
@@ -72,7 +72,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                   subtitle: Text('-${c['deduction']}'),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete, color: red),
-                    onPressed: () => write(() => db.from('categories').update(
+                    onPressed: () => write(() => store.from('categories').update(
                         {'deleted': true, 'updated_at': now()}).eq(
                         'id', c['id'])),
                   ),
@@ -91,8 +91,7 @@ class HistoryPage extends StatelessWidget {
         body: db.auth.currentUser == null
             ? const Center(child: Text('Marka hore gal (Qolka)'))
             : FutureBuilder(
-                future: db
-                    .from('sessions')
+                future: store.from('sessions')
                     .select()
                     .eq('status', 'completed')
                     .isFilter('deleted_at', null)

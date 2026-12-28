@@ -1,7 +1,7 @@
+import 'store.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'cache.dart';
 import 'home.dart';
 import 'more.dart';
 import 'session.dart';
@@ -143,8 +143,7 @@ class _ListPageState extends State<ListPage> {
             ));
     if (ok != true) return;
     final t = now();
-    await act(() => db
-        .from(table)
+    await act(() => store.from(table)
         .update({'deleted_at': t, 'updated_at': t}).inFilter(
             'id', selected.toList()));
   }
@@ -164,16 +163,14 @@ class _ListPageState extends State<ListPage> {
               ],
             ));
     if (ok != true || name.text.trim().isEmpty) return;
-    await act(() => db
-        .from(table)
+    await act(() => store.from(table)
         .update({'name': name.text.trim(), 'updated_at': now()}).eq(
             'id', x['id']));
   }
 
   Future<void> send(bool copy) async {
     final chosen = picked;
-    final rooms = await db
-        .from('rooms')
+    final rooms = await store.from('rooms')
         .select()
         .isFilter('deleted_at', null)
         .neq('id', widget.room!['id']);
@@ -197,7 +194,7 @@ class _ListPageState extends State<ListPage> {
     final t = now();
     await act(() async {
       if (copy) {
-        await db.from('sessions').insert([
+        await store.from('sessions').insert([
           for (final x in chosen)
             {
               'id': uuid(),
@@ -209,7 +206,7 @@ class _ListPageState extends State<ListPage> {
             }
         ]);
       } else {
-        await db.from('sessions').update(
+        await store.from('sessions').update(
             {'room_id': to, 'updated_at': t}).inFilter('id', [
           for (final x in chosen) x['id']
         ]);
@@ -252,21 +249,16 @@ class _ListPageState extends State<ListPage> {
   }
 
   Stream<List<Map<String, dynamic>>> load({bool cached = false}) async* {
-    final key = isRooms ? 'rooms' : 'sessions_${widget.room!['id']}';
-    final old = cached ? await readCache(key) : null;
-    if (old != null) yield old;
-    try {
-      final fresh = await fetch();
-      await writeCache(key, fresh);
-      yield fresh;
-    } catch (_) {
-      if (old == null) rethrow;
+    if (cached) {
+      final local = await fetch();
+      if (local.isNotEmpty) yield local;
+      await store.sync(pull: true);
     }
+    yield await fetch();
   }
 
   Future<List<Map<String, dynamic>>> fetch() async {
-    var q = db
-        .from(isRooms ? 'rooms' : 'sessions')
+    var q = store.from(isRooms ? 'rooms' : 'sessions')
         .select(isRooms ? '*, sessions(id, deleted_at)' : '*');
     if (!isRooms) q = q.eq('room_id', widget.room!['id']);
     return q.isFilter('deleted_at', null).order('created_at');
@@ -310,7 +302,7 @@ class _ListPageState extends State<ListPage> {
     if (ok != true || name.text.trim().isEmpty) return;
     try {
       final t = now();
-      await db.from(isRooms ? 'rooms' : 'sessions').insert({
+      await store.from(isRooms ? 'rooms' : 'sessions').insert({
         'id': uuid(),
         'name': name.text.trim(),
         'created_at': t,
@@ -331,6 +323,14 @@ class _ListPageState extends State<ListPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: selected.isNotEmpty ? selectionBar() : AppBar(
+          bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(18),
+              child: ValueListenableBuilder<int>(
+                  valueListenable: store.pending,
+                  builder: (_, n, __) => Text(
+                      n == 0 ? '' : '$n isbeddel oo sugaya internet',
+                      style: const TextStyle(
+                          fontSize: 12, color: Colors.amber)))),
           title: Text(isRooms ? 'Qolalka' : widget.room!['name']),
           actions: [
             if (!isRooms)

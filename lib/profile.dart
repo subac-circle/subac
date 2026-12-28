@@ -1,3 +1,4 @@
+import 'store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -14,9 +15,8 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage> {
   Future<(List<Row_>, List<Row_>)> load() async {
-    final rooms = await db.from('rooms').select().isFilter('deleted_at', null);
-    final done = await db
-        .from('sessions')
+    final rooms = await store.from('rooms').select().isFilter('deleted_at', null);
+    final done = await store.from('sessions')
         .select()
         .eq('status', 'completed')
         .isFilter('deleted_at', null)

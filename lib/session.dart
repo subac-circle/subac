@@ -1,3 +1,4 @@
+import 'store.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,8 +14,7 @@ import 'rooms.dart';
 
 typedef Row_ = Map<String, dynamic>;
 
-Future<List<Row_>> membersOf(String roomId) => db
-    .from('room_members')
+Future<List<Row_>> membersOf(String roomId) => store.from('room_members')
     .select()
     .eq('room_id', roomId)
     .isFilter('deleted_at', null)
@@ -46,7 +46,7 @@ class _MembersPageState extends State<MembersPage> {
       }
       name.clear();
       final t = now();
-      await db.from('room_members').insert({
+      await store.from('room_members').insert({
         'id': uuid(),
         'room_id': widget.room['id'],
         'name': n,
@@ -159,16 +159,14 @@ class _SessionPageState extends State<SessionPage> {
     if (mounted && m != null && c != null && e != null) {
       setState(() => apply(m, c, e));
     }
-    x.addAll(await db.from('sessions').select().eq('id', id).single());
-    final fm = await db
-        .from('session_members')
+    x.addAll(await store.from('sessions').select().eq('id', id).single());
+    final fm = await store.from('session_members')
         .select()
         .eq('session_id', id)
         .order('sort', ascending: true);
     final fc =
-        await db.from('session_categories').select().eq('session_id', id);
-    final fe = await db
-        .from('score_events')
+        await store.from('session_categories').select().eq('session_id', id);
+    final fe = await store.from('score_events')
         .select(
             'session_member_id, category_id, delta, audio_offset_s, created_at')
         .eq('session_id', id)
@@ -301,14 +299,13 @@ class _SessionPageState extends State<SessionPage> {
 
   Future<void> save(Row_ values) async {
     values['updated_at'] = now();
-    await db.from('sessions').update(values).eq('id', id);
+    await store.from('sessions').update(values).eq('id', id);
     x.addAll(values);
   }
 
   Future<void> start() async {
     final room = await membersOf(x['room_id']);
-    final all = await db
-        .from('categories')
+    final all = await store.from('categories')
         .select()
         .eq('room_id', x['room_id'])
         .eq('deleted', false);
@@ -316,7 +313,7 @@ class _SessionPageState extends State<SessionPage> {
       if (mounted) say(context, 'Qolkan ku dar xubno iyo categories');
       return;
     }
-    await db.from('session_categories').upsert([
+    await store.from('session_categories').upsert([
       for (final c in all)
         {
           'session_id': id,
@@ -325,8 +322,7 @@ class _SessionPageState extends State<SessionPage> {
           'deduction': c['deduction'],
         }
     ], onConflict: 'session_id,category_id', ignoreDuplicates: true);
-    final have = (await db
-            .from('session_members')
+    final have = (await store.from('session_members')
             .select('source_member_id')
             .eq('session_id', id))
         .map((m) => m['source_member_id'])
@@ -342,7 +338,7 @@ class _SessionPageState extends State<SessionPage> {
             'sort': i,
           }
     ];
-    if (missing.isNotEmpty) await db.from('session_members').insert(missing);
+    if (missing.isNotEmpty) await store.from('session_members').insert(missing);
     final t = now();
     await save({
       'status': 'running',
@@ -405,7 +401,7 @@ class _SessionPageState extends State<SessionPage> {
       'created_at': now(),
       'audio_offset_s': at,
     };
-    await db.from('score_events').insert(event);
+    await store.from('score_events').insert(event);
     if (at != null) marks.putIfAbsent(k, () => []).add(event);
     if (delta < 0 && (marks[k]?.isNotEmpty ?? false)) marks[k]!.removeLast();
     counts[k] = (counts[k] ?? 0) + delta;
