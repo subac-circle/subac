@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'home.dart';
+import 'stats.dart';
 import 'more.dart';
 
 class SideMenu extends StatelessWidget {
@@ -57,7 +58,9 @@ class SideMenu extends StatelessWidget {
                 item(context, Icons.groups, green, 'Members'),
                 item(context, Icons.history, blue, 'Tariikh', const HistoryPage()),
                 item(context, Icons.info, blue, 'About'),
-                item(context, Icons.settings, green, 'Settings'),
+                item(context, Icons.bar_chart, green, 'Statistics', const StatsPage()),
+                item(context, Icons.settings, green, 'Settings',
+                    const SettingsPage()),
                 item(context, Icons.login, brown, 'Sign Up / Sign In'),
               ],
             ),

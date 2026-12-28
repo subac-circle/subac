@@ -4,6 +4,7 @@ import 'menu.dart';
 import 'profile.dart';
 import 'quran.dart';
 import 'rooms.dart';
+import 'stats.dart';
 
 const shade = [Shadow(color: Colors.black, blurRadius: 8)];
 const green = Color(0xFF8BBF00), blue = Color(0xFF0A3FD1);
@@ -130,7 +131,10 @@ class Home extends StatelessWidget {
                       size: 16, color: Colors.white)),
               onTap: () => t == 'Samee Qol' || t == 'Bilow Fadhi'
                   ? openRooms()
-                  : soon(c),
+                  : t == 'Arag Statistikada'
+                      ? Navigator.push(c,
+                          MaterialPageRoute(builder: (_) => const StatsPage()))
+                      : soon(c),
             ),
           ),
         ),

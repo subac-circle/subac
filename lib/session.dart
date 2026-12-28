@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'audio.dart';
 import 'cache.dart';
 import 'home.dart';
+import 'stats.dart';
 import 'quran_index.dart';
 import 'turns.dart';
 import 'rooms.dart';
@@ -153,6 +154,7 @@ class _SessionPageState extends State<SessionPage> {
 
   Future<void> load() async {
     audio = await parts(id);
+    await Rules.load();
     final m = await readCache('m_$id'),
         c = await readCache('c_$id'),
         e = await readCache('e_$id');
@@ -530,6 +532,13 @@ class _SessionPageState extends State<SessionPage> {
                                 fontWeight: FontWeight.bold,
                                 color: tone(result(m)))),
                       ]),
+                      if (status != 'draft' && Rules.isLow(result(m)))
+                        const Text('⚠ Wuu ka hooseeyaa xadka',
+                            style: TextStyle(color: Colors.amber)),
+                      if (status != 'draft' && Rules.penalty(result(m)) > 0)
+                        Text(
+                            '${Rules.v['name'] ?? 'Ciqaab'}: ${Rules.penalty(result(m))}',
+                            style: const TextStyle(color: red)),
                       const SizedBox(height: 10),
                       LinearProgressIndicator(
                           value: result(m) / 100,
