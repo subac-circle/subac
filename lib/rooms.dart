@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'home.dart';
+import 'share.dart';
 import 'more.dart';
 import 'session.dart';
 
@@ -92,6 +93,9 @@ class _LoginState extends State<Login> {
 }
 
 /// Liiska qolalka (room == null) ama fadhiyada qolka.
+/// Home "Samee Qol": fur sanduuqa magaca isla markiiba.
+bool createRoomRequested = false;
+
 class ListPage extends StatefulWidget {
   const ListPage({super.key, this.room});
   final Map<String, dynamic>? room;
@@ -100,6 +104,17 @@ class ListPage extends StatefulWidget {
 }
 
 class _ListPageState extends State<ListPage> {
+  @override
+  void initState() {
+    super.initState();
+    if (isRooms && createRoomRequested) {
+      createRoomRequested = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) create();
+      });
+    }
+  }
+
   late Stream<List<Map<String, dynamic>>> rows = load(cached: true);
   bool get isRooms => widget.room == null;
   String get table => isRooms ? 'rooms' : 'sessions';
@@ -350,6 +365,21 @@ class _ListPageState extends State<ListPage> {
                       context,
                       MaterialPageRoute(
                           builder: (_) => MembersPage(room: widget.room!)))),
+            if (isRooms)
+              IconButton(
+                  tooltip: 'Ku biir qol',
+                  icon: const Icon(Icons.group_add),
+                  onPressed: () async {
+                    if (await joinRoom(context) && mounted) reload();
+                  }),
+            if (!isRooms)
+              IconButton(
+                  tooltip: 'La wadaag',
+                  icon: const Icon(Icons.share),
+                  onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => SharePage(room: widget.room!)))),
             if (isRooms)
               IconButton(
                   tooltip: 'Ka bax',

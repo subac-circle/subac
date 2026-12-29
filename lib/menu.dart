@@ -3,6 +3,7 @@ import 'backup.dart';
 import 'bin.dart';
 import 'extra.dart';
 import 'rooms.dart';
+import 'sessions.dart';
 import 'home.dart';
 import 'stats.dart';
 import 'more.dart';
@@ -61,7 +62,7 @@ class SideMenu extends StatelessWidget {
                 const SizedBox(height: 14),
                 item(context, Icons.groups, green, 'Members',
                     const AllMembersPage()),
-                item(context, Icons.history, blue, 'Tariikh', const HistoryPage()),
+                item(context, Icons.history, blue, 'Fadhiyo', const SessionsPage()),
                 item(context, Icons.delete, brown, 'Recycle Bin', const BinPage()),
                 item(context, Icons.backup, green, 'Backup', const BackupPage()),
                 item(context, Icons.info, blue, 'About', const AboutPage()),

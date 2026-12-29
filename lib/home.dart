@@ -5,6 +5,7 @@ import 'profile.dart';
 import 'quran.dart';
 import 'extra.dart';
 import 'rooms.dart';
+import 'sessions.dart';
 import 'stats.dart';
 
 const shade = [Shadow(color: Colors.black, blurRadius: 8)];
@@ -75,7 +76,11 @@ class Home extends StatelessWidget {
           .select('id')
           .isFilter('deleted_at', null);
       if (!rooms) {
-        q = q.eq('status', t.contains('Firfircoon') ? 'running' : 'completed');
+        q = q.inFilter(
+            'status',
+            t.contains('Firfircoon')
+                ? ['running', 'paused']
+                : ['completed']);
       }
       return (await q).length;
     } catch (_) {
@@ -83,8 +88,10 @@ class Home extends StatelessWidget {
     }
   }
 
-  Widget stat(IconData i, Color c, String t) => Expanded(
-        child: Container(
+  Widget stat(IconData i, Color c, String t, VoidCallback tap) => Expanded(
+        child: GestureDetector(
+          onTap: tap,
+          child: Container(
           height: 108,
           margin: const EdgeInsets.all(4),
           decoration: BoxDecoration(
@@ -105,6 +112,7 @@ class Home extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 11)),
           ]),
+        ),
         ),
       );
 
@@ -131,7 +139,10 @@ class Home extends StatelessWidget {
                   child: const Icon(Icons.chevron_right,
                       size: 16, color: Colors.white)),
               onTap: () => t == 'Samee Qol' || t == 'Bilow Fadhi'
-                  ? openRooms()
+                  ? () {
+                      createRoomRequested = t == 'Samee Qol';
+                      openRooms();
+                    }()
                   : t == 'Arag Statistikada'
                       ? Navigator.push(c,
                           MaterialPageRoute(builder: (_) => const StatsPage()))
@@ -205,9 +216,17 @@ class Home extends StatelessWidget {
             padding: const EdgeInsets.all(10),
             child: Column(children: [
               Row(children: [
-                stat(Icons.menu_book, blue, 'Wadarta\nQolalka'),
-                stat(Icons.play_arrow, green, 'Fadhi Firfircoon'),
-                stat(Icons.check, red, 'Fadhiyadii\nDhammaystiran'),
+                stat(Icons.menu_book, blue, 'Wadarta\nQolalka', openRooms),
+                stat(Icons.play_arrow, green, 'Fadhi Firfircoon',
+                    () => openRunning(context)),
+                stat(
+                    Icons.check,
+                    red,
+                    'Fadhiyadii\nDhammaystiran',
+                    () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const SessionsPage()))),
               ]),
               const Padding(
                 padding: EdgeInsets.all(8),
