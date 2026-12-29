@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'menu.dart';
 import 'profile.dart';
 import 'quran.dart';
+import 'extra.dart';
 import 'rooms.dart';
 import 'stats.dart';
 
@@ -134,7 +135,9 @@ class Home extends StatelessWidget {
                   : t == 'Arag Statistikada'
                       ? Navigator.push(c,
                           MaterialPageRoute(builder: (_) => const StatsPage()))
-                      : soon(c),
+                      : Navigator.push(c,
+                          MaterialPageRoute(
+                              builder: (_) => const AllMembersPage())),
             ),
           ),
         ),

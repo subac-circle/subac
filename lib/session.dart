@@ -32,6 +32,32 @@ class _MembersPageState extends State<MembersPage> {
   final name = TextEditingController();
   late Future<List<Row_>> rows = membersOf(widget.room['id']);
 
+  Future<void> edit(Row_ m, {bool delete = false}) async {
+    final c = TextEditingController(text: m['name']);
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+              title: Text(delete ? 'Ma tirtirtaa ${m['name']}?' : 'Magaca'),
+              content: delete ? null : TextField(controller: c),
+              actions: [
+                FilledButton(
+                    onPressed: () => Navigator.pop(d, true),
+                    child: Text(delete ? 'Tirtir' : 'Keydi')),
+              ],
+            ));
+    if (ok != true || c.text.trim().isEmpty) return;
+    final t = now();
+    await store.from('room_members').update({
+      if (delete) 'deleted_at': t else 'name': c.text.trim(),
+      'updated_at': t,
+    }).eq('id', m['id']);
+    if (mounted) {
+      setState(() {
+        rows = membersOf(widget.room['id']);
+      });
+    }
+  }
+
   Future<void> add() async {
     var n = name.text.trim();
     if (n.isEmpty) return;
@@ -87,7 +113,15 @@ class _MembersPageState extends State<MembersPage> {
                 for (final m in s.data ?? <Row_>[])
                   ListTile(
                       leading: const Icon(Icons.person, color: green),
-                      title: Text(m['name'])),
+                      title: Text(m['name']),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(
+                            icon: const Icon(Icons.edit),
+                            onPressed: () => edit(m)),
+                        IconButton(
+                            icon: const Icon(Icons.delete, color: red),
+                            onPressed: () => edit(m, delete: true)),
+                      ])),
               ]),
             ),
           ),
@@ -258,6 +292,21 @@ class _SessionPageState extends State<SessionPage> {
           'turn_started_at': now(),
         }));
     return turn;
+  }
+
+  Future<void> setDuration() async {
+    final m = await showDialog<int>(
+        context: context,
+        builder: (c) => SimpleDialog(
+              title: const Text('Waqtiga wareegga'),
+              children: [
+                for (final n in [1, 2, 3, 5, 7, 10, 15])
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(c, n),
+                      child: Text('$n daqiiqo')),
+              ],
+            ));
+    if (m != null) await run(() => save({'turn_duration_s': m * 60}));
   }
 
   Future<void> pickSurah() async {
@@ -475,6 +524,7 @@ class _SessionPageState extends State<SessionPage> {
             color: const Color(0xFF12300A),
             child: ListTile(
               leading: const Icon(Icons.record_voice_over, color: green),
+              onTap: busy ? null : setDuration,
               title: Text('Hadda: ${members[turn]['name_snapshot']}'),
               subtitle: Text(
                   'Waqti: ${two(turnLeft ~/ 60)}:${two(turnLeft % 60)}',

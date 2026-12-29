@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'backup.dart';
 import 'bin.dart';
+import 'extra.dart';
+import 'rooms.dart';
 import 'home.dart';
 import 'stats.dart';
 import 'more.dart';
@@ -57,15 +59,17 @@ class SideMenu extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontStyle: FontStyle.italic)),
                 const SizedBox(height: 14),
-                item(context, Icons.groups, green, 'Members'),
+                item(context, Icons.groups, green, 'Members',
+                    const AllMembersPage()),
                 item(context, Icons.history, blue, 'Tariikh', const HistoryPage()),
                 item(context, Icons.delete, brown, 'Recycle Bin', const BinPage()),
                 item(context, Icons.backup, green, 'Backup', const BackupPage()),
-                item(context, Icons.info, blue, 'About'),
+                item(context, Icons.info, blue, 'About', const AboutPage()),
                 item(context, Icons.bar_chart, green, 'Statistics', const StatsPage()),
                 item(context, Icons.settings, green, 'Settings',
                     const SettingsPage()),
-                item(context, Icons.login, brown, 'Sign Up / Sign In'),
+                item(context, Icons.login, brown, 'Sign Up / Sign In',
+                    const Scaffold(body: RoomsPage())),
               ],
             ),
           ),
